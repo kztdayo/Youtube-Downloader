@@ -2,6 +2,8 @@
 
 YouTubeの動画を **MP3（音声）** または **MP4（動画）** で保存できる、Windows向けのデスクトップアプリです。
 
+[![ダウンロード数](https://img.shields.io/github/downloads/kztdayo/Youtube-Downloader/total?label=Downloads)](https://github.com/kztdayo/Youtube-Downloader/releases)
+
 
 ## 機能
 
