@@ -53,17 +53,14 @@ class Translator:
             save_lang(lang)
 
 
-def lang_switch(parent, tr, font, bg, fg_on, fg_off, on_change):
-    import tkinter as tk
-    f = tk.Frame(parent, bg=bg)
-    for i, (code, name) in enumerate(LANGS.items()):
-        if i:
-            tk.Label(f, text="|", font=(font, 9), bg=bg, fg=fg_off).pack(side="left", padx=5)
-        on = tr.lang == code
-        lb = tk.Label(f, text=name, font=(font, 9, "bold" if on else "normal"),
-                      bg=bg, fg=fg_on if on else fg_off,
-                      cursor="arrow" if on else "hand2")
-        lb.pack(side="left")
-        if not on:
-            lb.bind("<Button-1>", lambda e, c=code: on_change(c))
-    return f
+def enable_dpi_awareness():
+    # Tk を作る前に呼ぶ。呼ばないと高 DPI の画面で標準部品がぼやける。
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except (ImportError, AttributeError, OSError):
+        pass  # Windows 以外・古い Windows では OS の拡大表示に任せる
+
+
+def ui_scale(widget) -> float:
+    return widget.winfo_fpixels("1i") / 96.0

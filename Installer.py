@@ -8,14 +8,13 @@ import threading
 import webbrowser
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
+from tkinter import font as tkfont
 
-from i18n import Translator, lang_switch
+from i18n import LANGS, Translator, enable_dpi_awareness, ui_scale
 ## 1.0.0
 APP_NAME = "YDL"
-FONT = "Yu Gothic UI"
 AUTHOR = "すも"
 AUTHOR_URL = "https://github.com/Sumomodayo/Youtube-Downloader"
-PAD = 24
 TOTAL_STEPS = 5
 NO_WINDOW = 0x08000000
 DETACHED = 0x00000008 | 0x00000200
@@ -46,17 +45,11 @@ TCL_PROBE = (
 
 PAGE_KEYS = ["p_agree", "p_options", "p_location", "p_install"]
 
-C = dict(
-    bg="#171A23",
-    panel="#222636",
-    line="#343A50",
-    text="#ECEEF5",
-    muted="#8C94AB",
-    faint="#4A5068",
-    accent="#9B8CFF",
-    on_accent="#12101F",
-    error="#FF7A8A",
-)
+SIDE_BG = "#1f3a5f"
+SIDE_FG = "#ffffff"
+SIDE_DIM = "#9fb0c8"
+PAGE_BG = "#ffffff"
+ERROR_COLOR = "#c00000"
 
 TERMS = {
     "ja": [
@@ -115,7 +108,7 @@ STRINGS = {
         "p_agree": "同意", "p_options": "オプション",
         "p_location": "インストール先", "p_install": "インストール",
         "terms_title": "利用規約・注意事項",
-        "terms_sub": "内容をお読みのうえ、同意する場合は「同意する」を押してください。",
+        "terms_sub": "内容をお読みのうえ、同意する場合は「同意する」を選んで「次へ」を押してください。",
         "opt_title": "オプションの選択",
         "opt_sub": "インストール時の追加設定を選んでください。",
         "opt_shortcut": "デスクトップにショートカットを作成する",
@@ -123,15 +116,15 @@ STRINGS = {
         "loc_title": "インストール先の選択",
         "loc_sub": "YDL をインストールするフォルダを選んでください。",
         "loc_note": "インストールにはビルドを行うため、数分かかります。",
-        "change": "変更",
+        "change": "参照...",
         "install_title": "インストール",
         "preparing": "準備しています…",
-        "btn_disagree": "同意しない", "btn_agree": "同意する",
-        "btn_back": "戻る", "btn_next": "次へ",
+        "agree": "同意する", "disagree": "同意しない",
+        "btn_back": "< 戻る", "btn_next": "次へ >", "btn_cancel": "キャンセル",
         "btn_install": "インストール", "btn_installing": "インストール中…",
         "btn_done": "完了", "btn_retry": "もう一度",
         "quit_title": "セットアップを終了",
-        "quit_msg": "同意しない場合はインストールできません。\n終了しますか？",
+        "quit_msg": "YDL はまだインストールされていません。\nセットアップを終了しますか？",
         "launch_fail_title": "起動に失敗",
         "launch_fail_msg": "YDL を起動できませんでした:\n{err}",
         "closing_title": "インストール中です",
@@ -172,7 +165,7 @@ STRINGS = {
         "p_agree": "Agree", "p_options": "Options",
         "p_location": "Location", "p_install": "Install",
         "terms_title": "Terms of Use & Notices",
-        "terms_sub": "Please read the following and click \"I Agree\" if you accept.",
+        "terms_sub": "Please read the following. If you accept, select \"I agree\" and click Next.",
         "opt_title": "Select Options",
         "opt_sub": "Choose additional settings for the installation.",
         "opt_shortcut": "Create a desktop shortcut",
@@ -180,15 +173,15 @@ STRINGS = {
         "loc_title": "Select Install Location",
         "loc_sub": "Choose the folder where YDL will be installed.",
         "loc_note": "Installation involves a build step and takes a few minutes.",
-        "change": "Change",
+        "change": "Browse...",
         "install_title": "Install",
         "preparing": "Preparing…",
-        "btn_disagree": "I Disagree", "btn_agree": "I Agree",
-        "btn_back": "Back", "btn_next": "Next",
+        "agree": "I agree", "disagree": "I do not agree",
+        "btn_back": "< Back", "btn_next": "Next >", "btn_cancel": "Cancel",
         "btn_install": "Install", "btn_installing": "Installing…",
         "btn_done": "Finish", "btn_retry": "Retry",
         "quit_title": "Exit Setup",
-        "quit_msg": "YDL cannot be installed unless you agree.\nExit Setup?",
+        "quit_msg": "YDL has not been installed yet.\nExit Setup?",
         "launch_fail_title": "Launch failed",
         "launch_fail_msg": "Could not launch YDL:\n{err}",
         "closing_title": "Installation in progress",
@@ -321,8 +314,8 @@ class Installer(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(tr("setup_title"))
-        self.configure(bg=C["bg"])
-        self.geometry("560x570")
+        self.scale = ui_scale(self)
+        self.geometry(f"{self.px(600)}x{self.px(440)}")
         self.resizable(False, False)
         try:
             self.iconbitmap(resource_path("icon.ico"))
@@ -338,98 +331,73 @@ class Installer(tk.Tk):
         self.launch_exe = None
         self.page = 0
 
+        self.var_agree = tk.BooleanVar(value=False)
         self.var_shortcut = tk.BooleanVar(value=True)
         self.var_launch = tk.BooleanVar(value=True)
         self.install_dir = os.path.join(
             os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", APP_NAME)
 
         style = ttk.Style(self)
-        style.theme_use("clam")
-        style.configure("Setup.Horizontal.TProgressbar",
-                        troughcolor=C["panel"], background=C["accent"],
-                        bordercolor=C["bg"], lightcolor=C["accent"],
-                        darkcolor=C["accent"], thickness=6)
-        style.configure("Setup.Vertical.TScrollbar",
-                        troughcolor=C["panel"], background=C["line"],
-                        bordercolor=C["panel"], lightcolor=C["line"],
-                        darkcolor=C["line"], arrowcolor=C["muted"])
+        if "vista" in style.theme_names():
+            style.theme_use("vista")
+        for name in ("TFrame", "TLabel", "TCheckbutton", "TRadiobutton"):
+            style.configure("Page." + name, background=PAGE_BG)
 
         self._build()
         self.show_page(0)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.after(100, self.poll)
 
+    def px(self, value):
+        return round(value * self.scale)
+
+    def _font(self, size_delta=0, weight="normal"):
+        base = tkfont.nametofont("TkDefaultFont").actual()
+        return (base["family"], abs(base["size"]) + size_delta, weight)
+
     def _heading(self, parent, title, sub=None):
-        tk.Label(parent, text=title, font=(FONT, 13, "bold"), bg=C["bg"],
-                 fg=C["text"], anchor="w").pack(fill="x")
+        ttk.Label(parent, text=title, style="Page.TLabel",
+                  font=self._font(3, "bold")).pack(anchor="w")
         if sub:
-            tk.Label(parent, text=sub, font=(FONT, 9), bg=C["bg"], fg=C["muted"],
-                     anchor="w", wraplength=500, justify="left").pack(fill="x", pady=(4, 0))
+            ttk.Label(parent, text=sub, style="Page.TLabel", wraplength=self.px(420),
+                      justify="left").pack(anchor="w", pady=(self.px(4), 0))
 
     def _check(self, parent, text, var):
-        cb = tk.Checkbutton(parent, text=text, variable=var,
-                            font=(FONT, 10), bg=C["bg"], fg=C["text"],
-                            selectcolor=C["panel"], activebackground=C["bg"],
-                            activeforeground=C["text"], highlightthickness=0, bd=0,
-                            anchor="w", cursor="hand2")
-        cb.pack(fill="x", pady=3)
+        cb = ttk.Checkbutton(parent, text=text, variable=var, style="Page.TCheckbutton")
+        cb.pack(anchor="w", pady=self.px(3))
         return cb
 
-    def _nav_btn(self, parent, command):
-        return tk.Button(parent, text="", font=(FONT, 9), relief="flat", bd=0,
-                         padx=14, pady=4, cursor="hand2", command=command)
-
-    def _style_btn(self, btn, text, enabled, primary):
-        if not enabled:
-            btn.config(text=text, state="disabled", bg=C["panel"], fg=C["faint"],
-                       disabledforeground=C["faint"], cursor="arrow")
-        elif primary:
-            btn.config(text=text, state="normal", bg=C["accent"], fg=C["on_accent"],
-                       activebackground=C["accent"], activeforeground=C["on_accent"],
-                       cursor="hand2")
-        else:
-            btn.config(text=text, state="normal", bg=C["panel"], fg=C["text"],
-                       activebackground=C["line"], activeforeground=C["text"],
-                       cursor="hand2")
-
     def _build(self):
-        header = tk.Frame(self, bg=C["bg"])
-        header.pack(fill="x", padx=PAD, pady=(22, 8))
-        tk.Label(header, text=tr("setup_title"), font=(FONT, 16, "bold"),
-                 bg=C["bg"], fg=C["text"], anchor="w").pack(side="left")
-        self.lang_box = lang_switch(header, tr, FONT, C["bg"], C["text"], C["faint"],
-                                    self.change_lang)
+        px = self.px
 
-        self.steps_row = tk.Frame(self, bg=C["bg"])
-        self.steps_row.pack(fill="x", padx=PAD)
+        nav = ttk.Frame(self, padding=(px(12), px(10)))
+        nav.pack(side="bottom", fill="x")
+        self.cancel_btn = ttk.Button(nav, text=tr("btn_cancel"), command=self.on_cancel)
+        self.cancel_btn.pack(side="right")
+        self.next_btn = ttk.Button(nav, command=self.go_next)
+        self.next_btn.pack(side="right", padx=(0, px(10)))
+        self.back_btn = ttk.Button(nav, text=tr("btn_back"), command=self.go_back)
+        self.back_btn.pack(side="right")
+        self.lang_box = ttk.Combobox(nav, state="readonly", width=10, values=list(LANGS.values()))
+        self.lang_box.current(list(LANGS).index(tr.lang))
+        self.lang_box.bind("<<ComboboxSelected>>",
+                           lambda e: self.change_lang(list(LANGS)[self.lang_box.current()]))
+
+        ttk.Separator(self).pack(side="bottom", fill="x")
+
+        side = tk.Frame(self, bg=SIDE_BG, width=px(140))
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        tk.Label(side, text=APP_NAME, font=self._font(11, "bold"), bg=SIDE_BG,
+                 fg=SIDE_FG).pack(anchor="w", padx=px(14), pady=(px(16), px(20)))
         self.step_labels = []
-        for i, key in enumerate(PAGE_KEYS):
-            lbl = tk.Label(self.steps_row, text=f"{i + 1} {tr(key)}", font=(FONT, 9),
-                           bg=C["bg"], fg=C["faint"])
-            lbl.pack(side="left")
+        for key in PAGE_KEYS:
+            lbl = tk.Label(side, text=tr(key), bg=SIDE_BG, anchor="w")
+            lbl.pack(fill="x", padx=px(14), pady=px(3))
             self.step_labels.append(lbl)
-            if i < len(PAGE_KEYS) - 1:
-                tk.Label(self.steps_row, text="  ›  ", font=(FONT, 9),
-                         bg=C["bg"], fg=C["line"]).pack(side="left")
 
-        tk.Frame(self, bg=C["line"], height=1).pack(fill="x", padx=PAD, pady=(14, 0))
-
-        self.author = tk.Label(self, text=AUTHOR, font=(FONT, 8), bg=C["bg"],
-                               fg=C["faint"], anchor="e", cursor="hand2")
-        self.author.pack(side="bottom", fill="x", padx=PAD, pady=(0, 10))
-        self.author.bind("<Button-1>", lambda e: webbrowser.open(AUTHOR_URL))
-        self.author.bind("<Enter>", lambda e: self.author.config(fg=C["muted"]))
-        self.author.bind("<Leave>", lambda e: self.author.config(fg=C["faint"]))
-
-        nav = tk.Frame(self, bg=C["bg"])
-        nav.pack(side="bottom", fill="x", padx=PAD, pady=(8, 8))
-        self.next_btn = self._nav_btn(nav, self.go_next)
-        self.next_btn.pack(side="right")
-        self.back_btn = self._nav_btn(nav, self.go_back)
-        self.back_btn.pack(side="right", padx=(0, 6))
-
-        self.body = tk.Frame(self, bg=C["bg"])
-        self.body.pack(fill="both", expand=True, padx=PAD, pady=(16, 0))
+        self.body = ttk.Frame(self, style="Page.TFrame", padding=(px(18), px(16)))
+        self.body.pack(side="left", fill="both", expand=True)
 
         self.pages = [
             self._page_terms(),
@@ -449,21 +417,31 @@ class Installer(tk.Tk):
         self._build()
         self.show_page(page)
 
-    def _page_terms(self):
-        f = tk.Frame(self.body, bg=C["bg"])
-        self._heading(f, tr("terms_title"), tr("terms_sub"))
-
-        box = tk.Frame(f, bg=C["panel"], highlightthickness=1, highlightbackground=C["line"])
-        box.pack(fill="both", expand=True, pady=(12, 0))
-        sb = ttk.Scrollbar(box, style="Setup.Vertical.TScrollbar", orient="vertical")
+    def _text_box(self, parent, **options):
+        box = tk.Frame(parent, highlightthickness=1, highlightbackground="#a0a0a0",
+                       highlightcolor="#a0a0a0", bg=PAGE_BG)
+        sb = ttk.Scrollbar(box, orient="vertical")
         sb.pack(side="right", fill="y")
-        txt = tk.Text(box, bg=C["panel"], fg=C["text"], font=(FONT, 9), relief="flat", bd=0,
-                      wrap="word", padx=12, pady=10, spacing3=3, cursor="arrow",
-                      yscrollcommand=sb.set, highlightthickness=0)
+        txt = tk.Text(box, bg=PAGE_BG, relief="flat", bd=0, highlightthickness=0,
+                      width=1, height=1, padx=self.px(8), pady=self.px(6),
+                      yscrollcommand=sb.set, **options)
         txt.pack(side="left", fill="both", expand=True)
         sb.config(command=txt.yview)
-        txt.tag_configure("h", font=(FONT, 10, "bold"), foreground=C["accent"],
-                          spacing1=8, spacing3=4)
+        return box, txt
+
+    def _page_terms(self):
+        f = ttk.Frame(self.body, style="Page.TFrame")
+        self._heading(f, tr("terms_title"), tr("terms_sub"))
+
+        choice = ttk.Frame(f, style="Page.TFrame")
+        choice.pack(side="bottom", fill="x", pady=(self.px(8), 0))
+        for value, key in ((True, "agree"), (False, "disagree")):
+            ttk.Radiobutton(choice, text=tr(key), value=value, variable=self.var_agree,
+                            style="Page.TRadiobutton", command=self.update_nav).pack(anchor="w")
+
+        box, txt = self._text_box(f, font=self._font(), wrap="word", spacing3=3, cursor="arrow")
+        box.pack(fill="both", expand=True, pady=(self.px(10), 0))
+        txt.tag_configure("h", font=self._font(0, "bold"), spacing1=8, spacing3=4)
         for heading, lines in TERMS[tr.lang]:
             txt.insert("end", heading + "\n", "h")
             for line in lines:
@@ -472,47 +450,39 @@ class Installer(tk.Tk):
         return f
 
     def _page_options(self):
-        f = tk.Frame(self.body, bg=C["bg"])
+        f = ttk.Frame(self.body, style="Page.TFrame")
         self._heading(f, tr("opt_title"), tr("opt_sub"))
-        opts = tk.Frame(f, bg=C["bg"])
-        opts.pack(fill="x", pady=(16, 0))
+        opts = ttk.Frame(f, style="Page.TFrame")
+        opts.pack(fill="x", pady=(self.px(16), 0))
         self.chk_shortcut = self._check(opts, tr("opt_shortcut"), self.var_shortcut)
         self.chk_launch = self._check(opts, tr("opt_launch"), self.var_launch)
         return f
 
     def _page_location(self):
-        f = tk.Frame(self.body, bg=C["bg"])
+        f = ttk.Frame(self.body, style="Page.TFrame")
         self._heading(f, tr("loc_title"), tr("loc_sub"))
-        row = tk.Frame(f, bg=C["bg"])
-        row.pack(fill="x", pady=(16, 0))
-        self.path_label = tk.Label(row, text=self.install_dir, font=(FONT, 9), bg=C["panel"],
-                                   fg=C["text"], anchor="w", wraplength=380, justify="left",
-                                   padx=10, pady=8)
-        self.path_label.pack(side="left", fill="x", expand=True)
-        self.change_btn = tk.Button(row, text=tr("change"), font=(FONT, 9), relief="flat", bd=0,
-                                    bg=C["panel"], fg=C["text"], activebackground=C["line"],
-                                    activeforeground=C["text"], cursor="hand2", padx=14,
-                                    command=self.choose_dir)
-        self.change_btn.pack(side="right", fill="y", padx=(6, 0))
-        tk.Label(f, text=tr("loc_note"), font=(FONT, 9), bg=C["bg"], fg=C["muted"],
-                 anchor="w", wraplength=500, justify="left").pack(fill="x", pady=(12, 0))
+        row = ttk.Frame(f, style="Page.TFrame")
+        row.pack(fill="x", pady=(self.px(16), 0))
+        self.var_path = tk.StringVar(value=self.install_dir)
+        ttk.Entry(row, textvariable=self.var_path, state="readonly").pack(
+            side="left", fill="x", expand=True)
+        self.change_btn = ttk.Button(row, text=tr("change"), command=self.choose_dir)
+        self.change_btn.pack(side="left", padx=(self.px(6), 0))
+        ttk.Label(f, text=tr("loc_note"), style="Page.TLabel", wraplength=self.px(420),
+                  justify="left").pack(anchor="w", pady=(self.px(12), 0))
         return f
 
     def _page_install(self):
-        f = tk.Frame(self.body, bg=C["bg"])
+        f = ttk.Frame(self.body, style="Page.TFrame")
         self._heading(f, tr("install_title"))
-        self.bar = ttk.Progressbar(f, style="Setup.Horizontal.TProgressbar",
-                                   maximum=100, mode="determinate")
-        self.bar.pack(fill="x", pady=(14, 6))
-        self.step_label = tk.Label(f, text=tr("preparing"), font=(FONT, 9),
-                                   bg=C["bg"], fg=C["muted"], anchor="w",
-                                   wraplength=500, justify="left")
-        self.step_label.pack(fill="x")
-        self.log_text = tk.Text(f, height=10, bg=C["panel"], fg=C["muted"],
-                                font=("Consolas", 9), relief="flat", bd=0, wrap="char",
-                                highlightthickness=1, highlightbackground=C["line"],
-                                state="disabled", padx=8, pady=6)
-        self.log_text.pack(fill="both", expand=True, pady=(10, 0))
+        self.bar = ttk.Progressbar(f, maximum=100, mode="determinate")
+        self.bar.pack(fill="x", pady=(self.px(14), self.px(6)))
+        self.step_label = ttk.Label(f, text=tr("preparing"), style="Page.TLabel",
+                                    wraplength=self.px(420), justify="left")
+        self.step_label.pack(anchor="w")
+        box, self.log_text = self._text_box(f, font=("Consolas", 9), wrap="char",
+                                            state="disabled")
+        box.pack(fill="both", expand=True, pady=(self.px(10), 0))
         return f
 
     def show_page(self, n):
@@ -521,37 +491,39 @@ class Installer(tk.Tk):
             p.pack_forget()
         self.pages[n].pack(fill="both", expand=True)
         for i, lbl in enumerate(self.step_labels):
-            if i == n:
-                lbl.config(fg=C["accent"], font=(FONT, 9, "bold"))
-            else:
-                lbl.config(fg=C["muted"] if i < n else C["faint"], font=(FONT, 9))
+            lbl.config(fg=SIDE_FG if i == n else SIDE_DIM,
+                       font=self._font(0, "bold" if i == n else "normal"))
         if n == 3:
             self.lang_box.pack_forget()
         else:
-            self.lang_box.pack(side="right", anchor="s", pady=(0, 3))
+            self.lang_box.pack(side="left")
         self.update_nav()
 
     def update_nav(self):
         p = self.page
+        back, cancel = True, True
+        text, forward = tr("btn_next"), True
         if p == 0:
-            self._style_btn(self.back_btn, tr("btn_disagree"), True, False)
-            self._style_btn(self.next_btn, tr("btn_agree"), True, True)
-        elif p == 1:
-            self._style_btn(self.back_btn, tr("btn_back"), True, False)
-            self._style_btn(self.next_btn, tr("btn_next"), True, True)
+            back, forward = False, self.var_agree.get()
         elif p == 2:
-            self._style_btn(self.back_btn, tr("btn_back"), True, False)
-            self._style_btn(self.next_btn, tr("btn_install"), True, True)
-        else:
+            text = tr("btn_install")
+        elif p == 3:
             if self.running:
-                self._style_btn(self.back_btn, tr("btn_back"), False, False)
-                self._style_btn(self.next_btn, tr("btn_installing"), False, True)
+                back, text, forward = False, tr("btn_installing"), False
             elif self.done:
-                self._style_btn(self.back_btn, tr("btn_back"), False, False)
-                self._style_btn(self.next_btn, tr("btn_done"), True, True)
+                back, cancel, text = False, False, tr("btn_done")
             else:
-                self._style_btn(self.back_btn, tr("btn_back"), True, False)
-                self._style_btn(self.next_btn, tr("btn_retry"), True, True)
+                text = tr("btn_retry")
+        for btn, enabled in ((self.back_btn, back), (self.next_btn, forward),
+                             (self.cancel_btn, cancel)):
+            btn.config(state="normal" if enabled else "disabled")
+        self.next_btn.config(text=text, default="active" if forward else "normal")
+
+    def on_cancel(self):
+        if self.running:
+            self.on_close()
+        elif messagebox.askyesno(tr("quit_title"), tr("quit_msg")):
+            self.destroy()
 
     def go_next(self):
         p = self.page
@@ -575,11 +547,7 @@ class Installer(tk.Tk):
         self.destroy()
 
     def go_back(self):
-        if self.running:
-            return
-        if self.page == 0:
-            if messagebox.askyesno(tr("quit_title"), tr("quit_msg")):
-                self.destroy()
+        if self.running or self.page == 0:
             return
         self.show_page(self.page - 1)
 
@@ -610,7 +578,7 @@ class Installer(tk.Tk):
         if os.path.basename(path).lower() != APP_NAME.lower():
             path = os.path.join(path, APP_NAME)
         self.install_dir = path
-        self.path_label.config(text=path)
+        self.var_path.set(path)
 
     def start(self):
         if self.running:
@@ -620,7 +588,7 @@ class Installer(tk.Tk):
         self.done = False
         self.launch_exe = None
         self.clear_log()
-        self.step_label.config(text=tr("preparing"), fg=C["muted"])
+        self.step_label.config(text=tr("preparing"), foreground="")
         self.bar.config(mode="indeterminate")
         self.bar.start(12)
         self.update_nav()
@@ -761,7 +729,7 @@ class Installer(tk.Tk):
                 elif kind == "step":
                     self.step_label.config(
                         text=tr("step_fmt", n=ev[1], total=TOTAL_STEPS, text=ev[2]),
-                        fg=C["muted"])
+                        foreground="")
                     self.append_log(f"=== {ev[1]}/{TOTAL_STEPS}  {ev[2]} ===")
                 elif kind == "done":
                     self.on_done(ev[1], ev[2])
@@ -782,14 +750,14 @@ class Installer(tk.Tk):
         self.launch_exe = exe if launch else None
         self.bar["value"] = 100
         msg = tr("done_launch") if launch else tr("done_close")
-        self.step_label.config(text=msg, fg=C["accent"])
+        self.step_label.config(text=msg, foreground="")
         self.append_log(tr("done_log", exe=exe))
         self.update_nav()
 
     def on_error(self, message, python_missing):
         self.finish_progress()
         self.bar["value"] = 0
-        self.step_label.config(text=tr("fail_status", message=message), fg=C["error"])
+        self.step_label.config(text=tr("fail_status", message=message), foreground=ERROR_COLOR)
         self.append_log(tr("fail_log", message=message))
         self.update_nav()
 
@@ -798,4 +766,5 @@ class Installer(tk.Tk):
                 webbrowser.open("https://www.python.org/downloads/")
 
 if __name__ == "__main__":
+    enable_dpi_awareness()
     Installer().mainloop()

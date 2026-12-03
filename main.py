@@ -13,39 +13,29 @@ from tkinter import ttk, messagebox, filedialog
 import yt_dlp
 import imageio_ffmpeg as ffmpeg
 
-from i18n import Translator, lang_switch
+from i18n import LANGS, Translator, enable_dpi_awareness, ui_scale
 
-FONT = "Yu Gothic UI"
-AUTHOR = "すも"
+AUTHOR = "kzt"
 AUTHOR_URL = "https://github.com/Sumomodayo/Youtube-Downloader"
 
-C = dict(
-    bg="#171A23",
-    panel="#222636",
-    line="#343A50",
-    text="#ECEEF5",
-    muted="#8C94AB",
-    faint="#4A5068",
-    error="#FF7A8A",
-)
+ERROR_COLOR = "#c00000"
 
 STRINGS = {
     "ja": {
         "window_title": "YouTube ダウンローダー V2.0.0",
         "app_title": "YouTube ダウンローダー",
-        "mode_mp3": "MP3  音声",
-        "mode_mp4": "MP4  動画",
-        "quality_mp3": "音質",
-        "quality_mp4": "画質（最大）",
-        "url_label": "YouTube の URL",
+        "mode_mp3": "MP3（音声）",
+        "mode_mp4": "MP4（動画）",
+        "quality_mp3": "音質:",
+        "quality_mp4": "画質（最大）:",
+        "url_label": "YouTube の URL:",
         "paste": "貼り付け",
-        "name_label": "ファイル名（空欄なら元動画のタイトル）",
+        "name_label": "ファイル名（空欄なら元動画のタイトル）:",
         "thumb": "サムネイルも保存する（jpg・同じ保存先／ファイル名）",
-        "save_to": "保存先",
-        "change": "変更",
+        "save_to": "保存先:",
+        "change": "参照...",
         "open_folder": "フォルダを開く",
-        "dl_mp3": "MP3 をダウンロード",
-        "dl_mp4": "MP4 をダウンロード",
+        "download": "ダウンロード",
         "downloading_btn": "ダウンロード中…",
         "input_error_title": "入力エラー",
         "input_error_msg": "YouTube の URL を入力してください",
@@ -60,23 +50,26 @@ STRINGS = {
         "failed_title": "失敗",
         "failed_msg": "ダウンロードに失敗しました:\n{message}",
         "choose_dir_title": "保存先を選択",
+        "format": "形式",
+        "menu_lang": "言語",
+        "menu_help": "ヘルプ",
+        "menu_author": "作者: {name}（GitHub を開く）",
     },
     "en": {
         "window_title": "YouTube Downloader V2.0.0",
         "app_title": "YouTube Downloader",
-        "mode_mp3": "MP3  Audio",
-        "mode_mp4": "MP4  Video",
-        "quality_mp3": "Audio quality",
-        "quality_mp4": "Video quality (max)",
-        "url_label": "YouTube URL",
+        "mode_mp3": "MP3 (audio)",
+        "mode_mp4": "MP4 (video)",
+        "quality_mp3": "Audio quality:",
+        "quality_mp4": "Video quality (max):",
+        "url_label": "YouTube URL:",
         "paste": "Paste",
-        "name_label": "File name (leave blank to use the video title)",
+        "name_label": "File name (leave blank to use the video title):",
         "thumb": "Also save thumbnail (jpg, same folder / file name)",
-        "save_to": "Save to",
-        "change": "Change",
+        "save_to": "Save to:",
+        "change": "Browse...",
         "open_folder": "Open folder",
-        "dl_mp3": "Download MP3",
-        "dl_mp4": "Download MP4",
+        "download": "Download",
         "downloading_btn": "Downloading…",
         "input_error_title": "Input error",
         "input_error_msg": "Please enter a YouTube URL.",
@@ -91,6 +84,10 @@ STRINGS = {
         "failed_title": "Error",
         "failed_msg": "Download failed:\n{message}",
         "choose_dir_title": "Select save folder",
+        "format": "Format",
+        "menu_lang": "Language",
+        "menu_help": "Help",
+        "menu_author": "Author: {name} (open GitHub)",
     },
 }
 
@@ -98,21 +95,16 @@ tr = Translator(STRINGS)
 
 MODES = {
     "mp3": dict(
-        accent="#9B8CFF",
-        on_accent="#12101F",
         default="192",
         options=[("128k", "128"), ("192k", "192"), ("256k", "256"), ("320k", "320")],
     ),
     "mp4": dict(
-        accent="#4CC4F5",
-        on_accent="#07202B",
         default="1080",
         options=[("360p", "360"), ("480p", "480"), ("720p", "720"),
                  ("1080p", "1080"), ("1440p", "1440"), ("4K", "2160")],
     ),
 }
 
-PAD = 24
 DEFAULT_FOLDER = "YDL"
 
 def clean_name(name: str) -> str:
@@ -124,9 +116,6 @@ def resource_path(relative: str) -> str:
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, relative)
 
-
-def shorten(path: str, limit: int = 40) -> str:
-    return path if len(path) <= limit else "…" + path[-(limit - 1):]
 
 def build_options(mode, quality, outtmpl, on_progress, on_post, thumbnail=False):
     opts = {
@@ -182,118 +171,107 @@ class App(tk.Tk):
             self.iconbitmap(resource_path("icon.ico"))
         except tk.TclError:
             pass
-        self.configure(bg=C["bg"])
-        self.geometry("460x660")
         self.resizable(False, False)
+        self.scale = ui_scale(self)
 
         self.mode = "mp3"
         self.quality = {k: m["default"] for k, m in MODES.items()}
         self.custom_dir = None
         self.last_dir = None
         self.busy = False
-        self.entries = []
         self.var_thumb = tk.BooleanVar(value=False)
+        self.var_mode = tk.StringVar(value=self.mode)
+        self.var_lang = tk.StringVar(value=tr.lang)
+        self.var_path = tk.StringVar()
 
-        self.style = ttk.Style(self)
-        self.style.theme_use("clam")
+        style = ttk.Style(self)
+        if "vista" in style.theme_names():
+            style.theme_use("vista")
 
+        self.bind("<Return>", lambda e: self.start())
         self._build()
         self.set_mode("mp3")
 
-    def _label(self, text):
-        lbl = tk.Label(self, text=text, font=(FONT, 9), bg=C["bg"], fg=C["muted"], anchor="w")
-        lbl.pack(fill="x", padx=PAD, pady=(16, 5))
-        return lbl
+    def px(self, value):
+        return round(value * self.scale)
 
-    def _entry(self, parent):
-        e = tk.Entry(parent, font=(FONT, 11), bg=C["panel"], fg=C["text"],
-                     insertbackground=C["text"], relief="flat",
-                     highlightthickness=1, highlightbackground=C["line"])
-        self.entries.append(e)
-        return e
+    def _build_menu(self):
+        menu = tk.Menu(self)
+        lang = tk.Menu(menu, tearoff=False)
+        for code, name in LANGS.items():
+            lang.add_radiobutton(label=name, value=code, variable=self.var_lang,
+                                 command=lambda c=code: self.change_lang(c))
+        menu.add_cascade(label=tr("menu_lang"), menu=lang)
+        helpm = tk.Menu(menu, tearoff=False)
+        helpm.add_command(label=tr("menu_author", name=AUTHOR),
+                          command=lambda: webbrowser.open(AUTHOR_URL))
+        menu.add_cascade(label=tr("menu_help"), menu=helpm)
+        self.config(menu=menu)
 
     def _build(self):
-        header = tk.Frame(self, bg=C["bg"])
-        header.pack(fill="x", padx=PAD, pady=(24, 14))
-        tk.Label(header, text=tr("app_title"), font=(FONT, 16, "bold"),
-                 bg=C["bg"], fg=C["text"], anchor="w").pack(side="left")
-        lang_switch(header, tr, FONT, C["bg"], C["text"], C["faint"],
-                    self.change_lang).pack(side="right", anchor="s", pady=(0, 3))
+        px = self.px
+        self._build_menu()
 
-        toggle = tk.Frame(self, bg=C["panel"])
-        toggle.pack(fill="x", padx=PAD)
+        root = ttk.Frame(self, padding=px(12))
+        root.pack(fill="both", expand=True)
+        root.columnconfigure(0, weight=1, minsize=px(420))
+
+        ttk.Label(root, text=tr("url_label")).grid(row=0, column=0, sticky="w")
+        row = ttk.Frame(root)
+        row.grid(row=1, column=0, sticky="ew", pady=(px(3), 0))
+        self.url_entry = ttk.Entry(row)
+        self.url_entry.pack(side="left", fill="x", expand=True)
+        ttk.Button(row, text=tr("paste"), command=self.paste_url).pack(side="left", padx=(px(6), 0))
+
+        box = ttk.LabelFrame(root, text=tr("format"), padding=(px(10), px(6), px(10), px(10)))
+        box.grid(row=2, column=0, sticky="ew", pady=(px(10), 0))
+        radios = ttk.Frame(box)
+        radios.pack(fill="x")
         self.mode_btns = {}
-        for i, key in enumerate(MODES):
-            b = tk.Button(toggle, text=tr("mode_" + key), font=(FONT, 11, "bold"),
-                          relief="flat", bd=0, pady=9, cursor="hand2",
-                          command=lambda k=key: self.set_mode(k))
-            b.grid(row=0, column=i, sticky="ew", padx=3, pady=3)
-            toggle.columnconfigure(i, weight=1)
+        for key in MODES:
+            b = ttk.Radiobutton(radios, text=tr("mode_" + key), value=key,
+                                variable=self.var_mode,
+                                command=lambda: self.set_mode(self.var_mode.get()))
+            b.pack(side="left", padx=(0, px(18)))
             self.mode_btns[key] = b
+        row = ttk.Frame(box)
+        row.pack(fill="x", pady=(px(8), 0))
+        self.quality_title = ttk.Label(row)
+        self.quality_title.pack(side="left")
+        self.quality_box = ttk.Combobox(row, state="readonly", width=10)
+        self.quality_box.pack(side="left", padx=(px(8), 0))
+        self.quality_box.bind("<<ComboboxSelected>>", self.pick_quality)
 
-        self._label(tr("url_label"))
-        row = tk.Frame(self, bg=C["bg"])
-        row.pack(fill="x", padx=PAD)
-        self.url_entry = self._entry(row)
-        self.url_entry.pack(side="left", fill="x", expand=True, ipady=7)
-        tk.Button(row, text=tr("paste"), font=(FONT, 9), relief="flat", bd=0,
-                  bg=C["panel"], fg=C["text"], activebackground=C["line"],
-                  activeforeground=C["text"], cursor="hand2", padx=12,
-                  command=self.paste_url).pack(side="left", fill="y", padx=(6, 0))
+        ttk.Label(root, text=tr("name_label")).grid(row=3, column=0, sticky="w", pady=(px(10), 0))
+        self.name_entry = ttk.Entry(root)
+        self.name_entry.grid(row=4, column=0, sticky="ew", pady=(px(3), 0))
 
-        self.quality_title = self._label("")
-        self.chips = tk.Frame(self, bg=C["bg"])
-        self.chips.pack(fill="x", padx=PAD)
+        self.chk_thumb = ttk.Checkbutton(root, text=tr("thumb"), variable=self.var_thumb)
+        self.chk_thumb.grid(row=5, column=0, sticky="w", pady=(px(8), 0))
 
-        self._label(tr("name_label"))
-        self.name_entry = self._entry(self)
-        self.name_entry.pack(fill="x", padx=PAD, ipady=7)
+        ttk.Label(root, text=tr("save_to")).grid(row=6, column=0, sticky="w", pady=(px(10), 0))
+        row = ttk.Frame(root)
+        row.grid(row=7, column=0, sticky="ew", pady=(px(3), 0))
+        ttk.Entry(row, textvariable=self.var_path, state="readonly").pack(
+            side="left", fill="x", expand=True)
+        ttk.Button(row, text=tr("change"), command=self.choose_dir).pack(side="left", padx=(px(6), 0))
 
-        self.chk_thumb = tk.Checkbutton(
-            self, text=tr("thumb"),
-            variable=self.var_thumb, font=(FONT, 10),
-            bg=C["bg"], fg=C["text"], selectcolor=C["panel"],
-            activebackground=C["bg"], activeforeground=C["text"],
-            highlightthickness=0, bd=0, anchor="w", cursor="hand2")
-        self.chk_thumb.pack(fill="x", padx=PAD - 2, pady=(12, 0))
+        ttk.Separator(root).grid(row=8, column=0, sticky="ew", pady=(px(14), px(10)))
 
-        self._label(tr("save_to"))
-        row = tk.Frame(self, bg=C["bg"])
-        row.pack(fill="x", padx=PAD)
-        self.path_label = tk.Label(row, font=(FONT, 9), bg=C["bg"], fg=C["text"], anchor="w")
-        self.path_label.pack(side="left", fill="x", expand=True)
-        tk.Button(row, text=tr("change"), font=(FONT, 9), relief="flat", bd=0,
-                  bg=C["panel"], fg=C["text"], activebackground=C["line"],
-                  activeforeground=C["text"], cursor="hand2", padx=14,
-                  command=self.choose_dir).pack(side="right")
+        self.bar = ttk.Progressbar(root, maximum=100, mode="determinate")
+        self.bar.grid(row=9, column=0, sticky="ew")
+        self.status = ttk.Label(root, text="", justify="left", wraplength=px(420))
+        self.status.grid(row=10, column=0, sticky="w", pady=(px(4), 0))
 
-        self.bar = ttk.Progressbar(self, style="Bar.Horizontal.TProgressbar",
-                                   maximum=100, mode="determinate")
-        self.bar.pack(fill="x", padx=PAD, pady=(26, 6))
-        status_row = tk.Frame(self, bg=C["bg"])
-        status_row.pack(fill="x", padx=PAD)
-        self.status = tk.Label(status_row, text="", font=(FONT, 9), bg=C["bg"],
-                               fg=C["muted"], anchor="w", justify="left", wraplength=300)
-        self.status.pack(side="left", fill="x", expand=True)
-        self.open_btn = tk.Button(status_row, text=tr("open_folder"), font=(FONT, 9),
-                                  relief="flat", bd=0, bg=C["panel"], fg=C["text"],
-                                  activebackground=C["line"], activeforeground=C["text"],
-                                  cursor="hand2", padx=10, command=self.open_folder)
-
-        self.author = tk.Label(self, text=AUTHOR, font=(FONT, 8), bg=C["bg"],
-                               fg=C["faint"], anchor="e", cursor="hand2")
-        self.author.pack(side="bottom", fill="x", padx=PAD, pady=(0, 10))
-        self.author.bind("<Button-1>", lambda e: webbrowser.open(AUTHOR_URL))
-        self.author.bind("<Enter>", lambda e: self.author.config(fg=C["muted"]))
-        self.author.bind("<Leave>", lambda e: self.author.config(fg=C["faint"]))
-
-        self.go_btn = tk.Button(self, text=tr("dl_mp3"), font=(FONT, 12, "bold"),
-                                relief="flat", bd=0, pady=11, cursor="hand2",
-                                command=self.start)
-        self.go_btn.pack(side="bottom", fill="x", padx=PAD, pady=(0, 8))
+        row = ttk.Frame(root)
+        row.grid(row=11, column=0, sticky="ew", pady=(px(8), 0))
+        self.go_btn = ttk.Button(row, default="active", command=self.start)
+        self.go_btn.pack(side="right", ipadx=px(12))
+        self.open_btn = ttk.Button(row, text=tr("open_folder"), command=self.open_folder)
 
     def change_lang(self, code):
         if self.busy or code == tr.lang:
+            self.var_lang.set(tr.lang)
             return
         tr.set(code)
         url = self.url_entry.get()
@@ -301,7 +279,6 @@ class App(tk.Tk):
 
         for w in self.winfo_children():
             w.destroy()
-        self.entries = []
         self.title(tr("window_title"))
         self._build()
         self.url_entry.insert(0, url)
@@ -312,67 +289,37 @@ class App(tk.Tk):
         if self.busy:
             return
         self.mode = mode
-        m = MODES[mode]
-
-        for key, b in self.mode_btns.items():
-            on = key == mode
-            b.config(bg=m["accent"] if on else C["panel"],
-                     fg=m["on_accent"] if on else C["muted"],
-                     activebackground=m["accent"] if on else C["panel"],
-                     activeforeground=m["on_accent"] if on else C["text"])
-
-        for e in self.entries:
-            e.config(highlightcolor=m["accent"])
-
-        self.style.configure("Bar.Horizontal.TProgressbar",
-                             troughcolor=C["panel"], background=m["accent"],
-                             bordercolor=C["bg"], lightcolor=m["accent"],
-                             darkcolor=m["accent"], thickness=6)
+        self.var_mode.set(mode)
 
         self.quality_title.config(text=tr("quality_" + mode))
-        self.render_chips()
+        self.render_quality()
         self.update_path_label()
         self.refresh_button()
-        self.set_status("", C["muted"])
+        self.set_status("")
         self.open_btn.pack_forget()
         self.bar["value"] = 0
 
-    def render_chips(self):
-        for w in self.chips.winfo_children():
-            w.destroy()
-        m = MODES[self.mode]
-        for i, (text, value) in enumerate(m["options"]):
-            on = self.quality[self.mode] == value
-            b = tk.Button(self.chips, text=text, font=(FONT, 10), relief="flat", bd=0,
-                          pady=7, cursor="hand2",
-                          bg=m["accent"] if on else C["panel"],
-                          fg=m["on_accent"] if on else C["text"],
-                          activebackground=m["accent"] if on else C["line"],
-                          activeforeground=m["on_accent"] if on else C["text"],
-                          command=lambda v=value: self.pick_quality(v))
-            b.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 4, 0))
-            self.chips.columnconfigure(i, weight=1, uniform="chip")
+    def render_quality(self):
+        options = MODES[self.mode]["options"]
+        values = [value for _, value in options]
+        self.quality_box.config(values=[text for text, _ in options])
+        self.quality_box.current(values.index(self.quality[self.mode]))
 
-    def pick_quality(self, value):
+    def pick_quality(self, event=None):
         if self.busy:
             return
-        self.quality[self.mode] = value
-        self.render_chips()
+        self.quality[self.mode] = MODES[self.mode]["options"][self.quality_box.current()][1]
+        self.quality_box.selection_clear()
 
     def refresh_button(self):
-        m = MODES[self.mode]
-        if self.busy:
-            self.go_btn.config(text=tr("downloading_btn"), state="disabled",
-                               bg=C["line"], fg=C["muted"], cursor="arrow",
-                               disabledforeground=C["muted"])
-        else:
-            label = tr("dl_mp3") if self.mode == "mp3" else tr("dl_mp4")
-            self.go_btn.config(text=label, state="normal", bg=m["accent"],
-                               fg=m["on_accent"], activebackground=m["accent"],
-                               activeforeground=m["on_accent"], cursor="hand2")
+        state = "disabled" if self.busy else "normal"
+        for b in self.mode_btns.values():
+            b.config(state=state)
+        self.quality_box.config(state="disabled" if self.busy else "readonly")
+        self.go_btn.config(text=tr("downloading_btn" if self.busy else "download"), state=state)
 
-    def set_status(self, text, color=None):
-        self.status.config(text=text, fg=color or C["muted"])
+    def set_status(self, text, color=""):
+        self.status.config(text=text, foreground=color)
 
     def save_dir(self):
         if self.custom_dir:
@@ -380,7 +327,7 @@ class App(tk.Tk):
         return os.path.join(os.path.expanduser("~"), "Desktop", DEFAULT_FOLDER)
 
     def update_path_label(self):
-        self.path_label.config(text=shorten(self.save_dir()))
+        self.var_path.set(self.save_dir())
 
     def paste_url(self):
         try:
@@ -411,6 +358,8 @@ class App(tk.Tk):
             pass
 
     def start(self):
+        if self.busy:
+            return
         url = self.url_entry.get().strip()
         if not url:
             messagebox.showerror(tr("input_error_title"), tr("input_error_msg"))
@@ -427,7 +376,7 @@ class App(tk.Tk):
         self.bar["value"] = 0
         self.open_btn.pack_forget()
         self.chk_thumb.config(state="disabled")
-        self.set_status(tr("preparing"), C["muted"])
+        self.set_status(tr("preparing"))
 
         threading.Thread(target=self.worker,
                          args=(url, mode, quality, name, save_dir, thumbnail),
@@ -465,15 +414,14 @@ class App(tk.Tk):
 
     def show_progress(self, pct, text):
         self.bar["value"] = pct
-        self.set_status(text, C["muted"])
+        self.set_status(text)
 
     def on_done(self, save_dir, title):
         self.busy = False
         self.last_dir = save_dir
         self.bar["value"] = 100
-        self.set_status(f"{tr('saved')}\n{title}" if title else tr("saved"),
-                        MODES[self.mode]["accent"])
-        self.open_btn.pack(side="right", anchor="n")
+        self.set_status(f"{tr('saved')}\n{title}" if title else tr("saved"))
+        self.open_btn.pack(side="left")
         self.url_entry.delete(0, tk.END)
         self.name_entry.delete(0, tk.END)
         self.chk_thumb.config(state="normal")
@@ -483,10 +431,11 @@ class App(tk.Tk):
     def on_failed(self, message):
         self.busy = False
         self.bar["value"] = 0
-        self.set_status(tr("failed_status"), C["error"])
+        self.set_status(tr("failed_status"), ERROR_COLOR)
         self.chk_thumb.config(state="normal")
         self.refresh_button()
         messagebox.showerror(tr("failed_title"), tr("failed_msg", message=message))
 
 if __name__ == "__main__":
+    enable_dpi_awareness()
     App().mainloop()

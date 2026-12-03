@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 import i18n
-from i18n import Translator
+from i18n import Translator, enable_dpi_awareness
 
 REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\YDL"
 NO_WINDOW = 0x08000000
@@ -70,6 +70,7 @@ def schedule_delete(install_dir):
             continue
 
 def main():
+    enable_dpi_awareness()
     root = tk.Tk()
     root.withdraw()
 

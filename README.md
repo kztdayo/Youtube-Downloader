@@ -2,19 +2,6 @@
 
 YouTubeの動画を **MP3（音声）** または **MP4（動画）** で保存できる、Windows向けのデスクトップアプリです。
 
-<table>
-  <tr>
-    <td>
-      <img src="https://github.com/user-attachments/assets/dcfa2ecb-87f5-4397-86de-5d02813a8f28" width="280" alt="画像1">
-    </td>
-    <td>
-      <img src="https://github.com/user-attachments/assets/8e8e8e2f-db62-4ae6-85a1-bd30da578673" width="280" alt="画像2">
-    </td>
-  </tr>
-</table>
-
-![Views](https://komarev.com/ghpvc/?username=Sumomodayo&repo=Youtube-Downloader&label=Repository%20Views&color=7c3aed&style=flat)
-![GitHub Downloads](https://img.shields.io/github/downloads/Sumomodayo/Youtube-Downloader/total?label=Downloads&color=7c3aed)
 
 ## 機能
 
@@ -33,10 +20,10 @@ YouTubeの動画を **MP3（音声）** または **MP4（動画）** で保存�
 ## 使い方
 
 1. YDLを起動します。
-2. 上部の切り替えボタンで **MP3** または **MP4** を選択します。
+2. 「形式」で **MP3** または **MP4** を選択します。
 3. YouTubeのURLを入力します。「貼り付け」ボタンも使用できます。
 4. 音質または画質を選択します。
-5. 必要に応じてファイル名と保存先を設定します。
+5. 必要に応じてファイル名と保存先（「参照...」ボタン）を設定します。表示言語は「言語」メニューで切り替えられます。
 6. 「ダウンロード」ボタンを押します。
 7. 完了後、「フォルダを開く」ボタンから保存先を開けます。
 
