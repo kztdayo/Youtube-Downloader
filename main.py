@@ -16,13 +16,13 @@ import imageio_ffmpeg as ffmpeg
 from i18n import LANGS, Translator, enable_dpi_awareness, ui_scale
 
 AUTHOR = "kzt"
-AUTHOR_URL = "https://github.com/Sumomodayo/Youtube-Downloader"
+AUTHOR_URL = "https://github.com/kztdayo/Youtube-Downloader"
 
 ERROR_COLOR = "#c00000"
 
 STRINGS = {
     "ja": {
-        "window_title": "YouTube ダウンローダー V2.0.0",
+        "window_title": "YouTube ダウンローダー V2.0.1",
         "app_title": "YouTube ダウンローダー",
         "mode_mp3": "MP3（音声）",
         "mode_mp4": "MP4（動画）",
@@ -56,7 +56,7 @@ STRINGS = {
         "menu_author": "作者: {name}（GitHub を開く）",
     },
     "en": {
-        "window_title": "YouTube Downloader V2.0.0",
+        "window_title": "YouTube Downloader V2.0.1",
         "app_title": "YouTube Downloader",
         "mode_mp3": "MP3 (audio)",
         "mode_mp4": "MP4 (video)",

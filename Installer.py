@@ -11,10 +11,10 @@ from tkinter import ttk, messagebox, filedialog
 from tkinter import font as tkfont
 
 from i18n import LANGS, Translator, enable_dpi_awareness, ui_scale
-## 1.0.0
+## 2.0.1
 APP_NAME = "YDL"
-AUTHOR = "すも"
-AUTHOR_URL = "https://github.com/Sumomodayo/Youtube-Downloader"
+AUTHOR = "kztdayo"
+AUTHOR_URL = "https://github.com/kztdayo/Youtube-Downloader"
 TOTAL_STEPS = 5
 NO_WINDOW = 0x08000000
 DETACHED = 0x00000008 | 0x00000200
