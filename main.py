@@ -125,6 +125,7 @@ def build_options(mode, quality, outtmpl, on_progress, on_post, thumbnail=False)
         "quiet": True,
         "no_warnings": True,
         "noprogress": True,
+        "js_runtimes": {"deno": {}, "node": {}, "bun": {}, "quickjs": {}},
         "progress_hooks": [on_progress],
         "postprocessor_hooks": [on_post],
     }
